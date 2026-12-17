@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:#fff5f8;color:#3a2330}
+  .wrap{max-width:900px;margin:auto;padding:16px}
+  h1{color:#d6336c;margin:8px 0 2px}
+  .sub{color:#8a6577;margin-bottom:16px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+  .card{background:#fff;border-radius:14px;padding:14px;box-shadow:0 2px 8px rgba(214,51,108,.12)}
+  .card small{color:#8a6577}
+  .card b{display:block;font-size:22px;color:#d6336c;margin-top:4px}
+  .box{background:#fff;border-radius:14px;padding:14px;margin-top:16px;box-shadow:0 2px 8px rgba(214,51,108,.12)}
+  .nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  button{background:#d6336c;color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+  button.ghost{background:#fde3ec;color:#d6336c}
+  .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+  .grid .h{font-size:12px;color:#8a6577;padding:4px 0}
+  .d{padding:9px 0;border-radius:8px;font-size:14px;background:#faf3f6}
+  .d.empty{background:none}
+  .d.today{outline:2px solid #3a2330}
+  .d.past{background:#d6336c;color:#fff}
+  .d.pred{background:#ff8fb1;color:#fff}
+  .d.ovu{background:#7c5cff;color:#fff}
+  .d.fertile{background:#e6dcff}
+  .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;margin-top:10px}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:middle}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  td,th{padding:7px 6px;border-bottom:1px solid #f4dde6;text-align:left}
+  th{color:#8a6577;font-weight:600}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  input{padding:8px;border:1px solid #f0c4d4;border-radius:8px;font-size:14px}
+  .tag{background:#fde3ec;color:#d6336c;border-radius:20px;padding:2px 10px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🌸 <span id="nm">Period Circle</span></h1>
+  <div class="sub">Period tracker &amp; prediction</div>
+
+  <div class="cards" id="cards"></div>
+
+  <div class="box">
+    <div class="nav">
+      <button class="ghost" onclick="mv(-1)">◀</button>
+      <b id="mt"></b>
+      <button class="ghost" onclick="mv(1)">▶</button>
+    </div>
+    <div class="grid" id="cal"></div>
+    <div class="legend">
+      <span><i style="background:#d6336c"></i>Period (hoyeche)</span>
+      <span><i style="background:#ff8fb1"></i>Period (expected)</span>
+      <span><i style="background:#7c5cff"></i>Ovulation</span>
+      <span><i style="background:#e6dcff"></i>Fertile window</span>
+    </div>
+  </div>
+
+  <div class="box">
+    <b>Notun period shuru hole ekhane add koro</b>
+    <div class="row" style="margin-top:8px">
+      <input type="date" id="fd"><input type="time" id="ft">
+      <button onclick="add()">Add</button>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="nav"><b>Upcoming period (2027 porjonto)</b>
+      <button class="ghost" id="tg" onclick="tgl()">Sob dekhao</button></div>
+    <table><thead><tr><th>#</th><th>Shuru</th><th>Shesh</th><th>Baki</th></tr></thead><tbody id="up"></tbody></table>
+  </div>
+
+  <div class="box">
+    <b>Ager period list</b>
+    <table><thead><tr><th>Date</th><th>Time</th><th>Cycle (din)</th></tr></thead><tbody id="hs"></tbody></table>
+  </div>
+</div>
+
+<script>
+let D, view = new Date(), showAll = false;
+const PR = {fertile:1, ovu:2, pred:3, past:4};
+
+function parse(s){const p=s.split('-').map(Number);return new Date(p[0],p[1]-1,p[2]);}
+function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function nice(s){return parse(s).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'});}
+function diff(a,b){return Math.round((parse(b)-parse(a))/86400000);}
+function time12(t){if(!t)return '-';const p=t.split(':').map(Number);const h=p[0]%12||12;return h+':'+String(p[1]).padStart(2,'0')+(p[0]>=12?' PM':' AM');}
+
+google.script.run.withSuccessHandler(function(d){D=d;render();}).withFailureHandler(function(e){alert(e.message);}).getData();
+
+function map(){
+  const m={};
+  function put(s,n,c){let d=parse(s);for(let i=0;i<n;i++){const k=iso(d);if(!m[k]||PR[c]>PR[m[k]])m[k]=c;d.setDate(d.getDate()+1);}}
+  D.upcoming.forEach(function(u){put(u.fs,7,'fertile');put(u.ovu,1,'ovu');put(u.start,D.periodLength,'pred');});
+  D.history.forEach(function(h){put(h.date,D.periodLength,'past');});
+  return m;
+}
+
+function render(){
+  document.getElementById('nm').textContent = D.name;
+  const nxt = D.upcoming.find(function(u){return u.end >= D.today;}) || D.upcoming[0];
+  const left = nxt ? diff(D.today, nxt.start) : 0;
+  const leftTxt = left > 0 ? left+' din baki' : (left === 0 ? 'Aajke!' : Math.abs(left)+' din ager (late?)');
+  const reg = D.stats.sd <= 2 ? 'Beshi regular' : (D.stats.sd <= 4 ? 'Mutamuti regular' : 'Ektu irregular');
+  document.getElementById('cards').innerHTML =
+    '<div class="card"><small>Porer period</small><b>'+(nxt?nice(nxt.start):'-')+'</b></div>'+
+    '<div class="card"><small>Koto din baki</small><b>'+leftTxt+'</b></div>'+
+    '<div class="card"><small>Expected average cycle</small><b>'+D.stats.avg+' din</b></div>'+
+    '<div class="card"><small>Range (min-max)</small><b>'+D.stats.min+' - '+D.stats.max+'</b></div>'+
+    '<div class="card"><small>Regularity</small><b>'+reg+'</b></div>'+
+    '<div class="card"><small>Shesh 3 cycle</small><b>'+D.stats.last3.join(', ')+'</b></div>';
+  cal(); upList(); hist();
+}
+
+function cal(){
+  const y=view.getFullYear(), mo=view.getMonth(), m=map();
+  document.getElementById('mt').textContent = view.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+  let h=['Su','Mo','Tu','We','Th','Fr','Sa'].map(function(x){return '<div class="h">'+x+'</div>';}).join('');
+  const first=new Date(y,mo,1).getDay(), days=new Date(y,mo+1,0).getDate();
+  for(let i=0;i<first;i++)h+='<div class="d empty"></div>';
+  for(let d=1;d<=days;d++){
+    const k=iso(new Date(y,mo,d));
+    h+='<div class="d '+(m[k]||'')+(k===D.today?' today':'')+'">'+d+'</div>';
+  }
+  document.getElementById('cal').innerHTML=h;
+}
+function mv(n){view=new Date(view.getFullYear(),view.getMonth()+n,1);cal();}
+
+function upList(){
+  const list = D.upcoming.filter(function(u){return u.end >= D.today;});
+  const rows = (showAll?list:list.slice(0,12)).map(function(u,i){
+    const l=diff(D.today,u.start);
+    return '<tr><td>'+(i+1)+'</td><td>'+nice(u.start)+'</td><td>'+nice(u.end)+'</td><td><span class="tag">'+(l>0?l+' din':(l===0?'Aajke':'cholche'))+'</span></td></tr>';
+  }).join('');
+  document.getElementById('up').innerHTML=rows;
+  document.getElementById('tg').textContent = showAll?'Kom dekhao':'Sob dekhao';
+}
+function tgl(){showAll=!showAll;upList();}
+
+function hist(){
+  document.getElementById('hs').innerHTML = D.history.slice().reverse().map(function(h){
+    return '<tr><td>'+nice(h.date)+'</td><td>'+time12(h.time)+'</td><td>'+(h.cycle===null?'-':h.cycle)+'</td></tr>';
+  }).join('');
+}
+
+function add(){
+  const d=document.getElementById('fd').value, t=document.getElementById('ft').value;
+  if(!d){alert('Date dao');return;}
+  google.script.run.withSuccessHandler(function(x){D=x;render();alert('Add hoye geche ✅');})
+    .withFailureHandler(function(e){alert(e.message);}).addPeriod(d,t);
+}
+</script>
+</body>
+</html>
