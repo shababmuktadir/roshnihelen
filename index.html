@@ -1,7 +1,9 @@
 <!DOCTYPE html>
-<html>
+<html lang="bn">
 <head>
-<base target="_top">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Period Circle 🌸</title>
 <style>
   *{box-sizing:border-box}
   body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:#fff5f8;color:#3a2330}
@@ -15,6 +17,7 @@
   .box{background:#fff;border-radius:14px;padding:14px;margin-top:16px;box-shadow:0 2px 8px rgba(214,51,108,.12)}
   .nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
   button{background:#d6336c;color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+  button:disabled{opacity:.6;cursor:wait}
   button.ghost{background:#fde3ec;color:#d6336c}
   .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
   .grid .h{font-size:12px;color:#8a6577;padding:4px 0}
@@ -33,6 +36,10 @@
   .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   input{padding:8px;border:1px solid #f0c4d4;border-radius:8px;font-size:14px}
   .tag{background:#fde3ec;color:#d6336c;border-radius:20px;padding:2px 10px;font-size:12px}
+  #msg{text-align:center;padding:30px;color:#8a6577}
+  #msg.err{color:#c92a2a}
+  .joke{background:linear-gradient(135deg,#ffe3ee,#efe6ff);border-radius:14px;padding:14px;margin-bottom:14px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+  .joke span{flex:1;line-height:1.45}
 </style>
 </head>
 <body>
@@ -40,46 +47,69 @@
   <h1>🌸 <span id="nm">Period Circle</span></h1>
   <div class="sub">Period tracker &amp; prediction</div>
 
-  <div class="cards" id="cards"></div>
+  <div class="joke"><span id="jk"></span><button class="ghost" onclick="joke()">😂 Notun</button></div>
 
-  <div class="box">
-    <div class="nav">
-      <button class="ghost" onclick="mv(-1)">◀</button>
-      <b id="mt"></b>
-      <button class="ghost" onclick="mv(1)">▶</button>
+  <div id="msg">Loading...</div>
+
+  <div id="app" style="display:none">
+    <div class="cards" id="cards"></div>
+
+    <div class="box">
+      <div class="nav">
+        <button class="ghost" onclick="mv(-1)">◀</button>
+        <b id="mt"></b>
+        <button class="ghost" onclick="mv(1)">▶</button>
+      </div>
+      <div class="grid" id="cal"></div>
+      <div class="legend">
+        <span><i style="background:#d6336c"></i>Period (hoyeche)</span>
+        <span><i style="background:#ff8fb1"></i>Period (expected)</span>
+        <span><i style="background:#7c5cff"></i>Ovulation</span>
+        <span><i style="background:#e6dcff"></i>Fertile window</span>
+      </div>
     </div>
-    <div class="grid" id="cal"></div>
-    <div class="legend">
-      <span><i style="background:#d6336c"></i>Period (hoyeche)</span>
-      <span><i style="background:#ff8fb1"></i>Period (expected)</span>
-      <span><i style="background:#7c5cff"></i>Ovulation</span>
-      <span><i style="background:#e6dcff"></i>Fertile window</span>
+
+    <div class="box">
+      <b>Notun period shuru hole ekhane add koro</b>
+      <div class="row" style="margin-top:8px">
+        <input type="date" id="fd"><input type="time" id="ft">
+        <button id="addBtn" onclick="add()">Add</button>
+      </div>
     </div>
-  </div>
 
-  <div class="box">
-    <b>Notun period shuru hole ekhane add koro</b>
-    <div class="row" style="margin-top:8px">
-      <input type="date" id="fd"><input type="time" id="ft">
-      <button onclick="add()">Add</button>
+    <div class="box">
+      <div class="nav"><b>Upcoming period (2027 porjonto)</b>
+        <button class="ghost" id="tg" onclick="tgl()">Sob dekhao</button></div>
+      <table><thead><tr><th>#</th><th>Shuru</th><th>Shesh</th><th>Baki</th></tr></thead><tbody id="up"></tbody></table>
     </div>
-  </div>
 
-  <div class="box">
-    <div class="nav"><b>Upcoming period (2027 porjonto)</b>
-      <button class="ghost" id="tg" onclick="tgl()">Sob dekhao</button></div>
-    <table><thead><tr><th>#</th><th>Shuru</th><th>Shesh</th><th>Baki</th></tr></thead><tbody id="up"></tbody></table>
-  </div>
-
-  <div class="box">
-    <b>Ager period list</b>
-    <table><thead><tr><th>Date</th><th>Time</th><th>Cycle (din)</th></tr></thead><tbody id="hs"></tbody></table>
+    <div class="box">
+      <b>Ager period list</b>
+      <table><thead><tr><th>Date</th><th>Time</th><th>Cycle (din)</th></tr></thead><tbody id="hs"></tbody></table>
+    </div>
   </div>
 </div>
 
 <script>
-let D, view = new Date(), showAll = false;
+const API = 'https://script.google.com/macros/s/AKfycbzSnJNTVzW0n5H-ITkfq27PzA9qL3c2Ibz_Qh_Tz5zeB-3lUKlhTHXewjSL5tsIbMyY/exec';
+let D, view = new Date(), showAll = false, lastJ = -1;
 const PR = {fertile:1, ovu:2, pred:3, past:4};
+
+const JOKES = [
+  'Period: "Ami ashchi!" Mood: "Ami ready na!" Chocolate: "Ami to ready 😎"',
+  'Hot water bag er shobcheye boro gun: tumi kichu na bolleo se bujhe jay 🔥',
+  'Pizza, ice cream ar blanket = Period er Holy Trinity 🍕🍦🛏️',
+  'Doctor: "Stress nibe na." Roshni: "Stress na nile chocolate khawar excuse pabo na!" 🍫',
+  'Mood swing mane free entertainment package: hashi + kanna + rag, ekshathe 🎭',
+  'Alarm: "Uthe poro!" Roshni: "Alarm ke bolo ami aj leave e achi." 😴',
+  'Aj kono meeting na, aj shudhu self-love 💅',
+  'Tumi aj queen. Queen kokhono sorry bole na 👑'
+];
+function joke(){
+  let i; do{ i=Math.floor(Math.random()*JOKES.length); }while(i===lastJ);
+  lastJ=i; document.getElementById('jk').textContent=JOKES[i];
+}
+joke();
 
 function parse(s){const p=s.split('-').map(Number);return new Date(p[0],p[1]-1,p[2]);}
 function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
@@ -87,7 +117,26 @@ function nice(s){return parse(s).toLocaleDateString('en-GB',{weekday:'short',day
 function diff(a,b){return Math.round((parse(b)-parse(a))/86400000);}
 function time12(t){if(!t)return '-';const p=t.split(':').map(Number);const h=p[0]%12||12;return h+':'+String(p[1]).padStart(2,'0')+(p[0]>=12?' PM':' AM');}
 
-google.script.run.withSuccessHandler(function(d){D=d;render();}).withFailureHandler(function(e){alert(e.message);}).getData();
+async function api(params){
+  const res = await fetch(API + '?' + new URLSearchParams(params).toString());
+  const j = await res.json();
+  if (j.error) throw new Error(j.error);
+  return j;
+}
+
+async function load(){
+  try{
+    D = await api({action:'data'});
+    document.getElementById('msg').style.display='none';
+    document.getElementById('app').style.display='block';
+    render();
+  }catch(e){
+    const m=document.getElementById('msg');
+    m.className='err';
+    m.textContent='Data load hoyni: '+e.message+' (Apps Script deploy "Anyone" ache kina dekho)';
+  }
+}
+load();
 
 function map(){
   const m={};
@@ -144,11 +193,18 @@ function hist(){
   }).join('');
 }
 
-function add(){
+async function add(){
   const d=document.getElementById('fd').value, t=document.getElementById('ft').value;
   if(!d){alert('Date dao');return;}
-  google.script.run.withSuccessHandler(function(x){D=x;render();alert('Add hoye geche ✅');})
-    .withFailureHandler(function(e){alert(e.message);}).addPeriod(d,t);
+  const b=document.getElementById('addBtn'); b.disabled=true; b.textContent='Saving...';
+  try{
+    D = await api({action:'add', date:d, time:t});
+    render();
+    alert('Add hoye geche ✅');
+  }catch(e){
+    alert('Error: '+e.message);
+  }
+  b.disabled=false; b.textContent='Add';
 }
 </script>
 </body>
